@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PequeMundo — Administración</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>*{box-sizing:border-box}body{font-family:Nunito,sans-serif;background:#fffaf0;color:#3d348b;margin:0;padding:20px}
+h1{font-family:"Baloo 2"}section{background:#fff;border-radius:20px;padding:22px;margin:18px auto;max-width:900px;box-shadow:0 8px 24px rgba(61,52,139,.1)}
+input,select,textarea{width:100%;padding:12px;border:2px solid #e5def5;border-radius:12px;margin:6px 0 12px;font-size:16px}
+button{background:#ff7bac;color:#fff;border:0;padding:13px 22px;border-radius:999px;font-weight:800;cursor:pointer;font-size:16px}
+button.sec{background:#e0f4ff;color:#1668a0}table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px solid #eee;text-align:left}
+.oculto{display:none}.aviso{background:#fff3bf;border-radius:12px;padding:12px}</style></head><body>
+<h1>🌈 PequeMundo — Administración</h1>
+<section id="config"><h2>1. Conectar tu Supabase</h2>
+<p>Pega la URL de tu proyecto y la clave pública <b>anon</b> (Supabase → Settings → API). Se guardan solo en este navegador.</p>
+<input id="sbUrl" placeholder="https://xxxx.supabase.co"><input id="sbKey" placeholder="Clave anon pública">
+<button onclick="guardarConfig()">Guardar conexión</button></section>
+<section id="login"><h2>2. Iniciar sesión</h2>
+<input id="email" type="email" placeholder="Tu correo de administradora"><input id="pass" type="password" placeholder="Contraseña">
+<button onclick="entrar()">Entrar</button> <button class="sec oculto" id="salirBtn" onclick="salir()">Salir</button>
+<p id="estado" class="aviso">Sin sesión.</p></section>
+<div id="panel" class="oculto">
+<section><h2>Productos</h2><div id="listaProductos">Cargando…</div>
+<h3>Añadir / editar producto</h3>
+<input id="pCodigo" placeholder="Código (ej. PM-COL-010)"><input id="pNombre" placeholder="Nombre">
+<textarea id="pDesc" placeholder="Descripción"></textarea>
+<select id="pCategoria"></select>
+<input id="pEdad" placeholder="Edad recomendada (ej. 3 a 8 años)"><input id="pPaginas" placeholder="Qué incluye (ej. 12 páginas)">
+<select id="pModalidad"><option>PDF descargable</option><option>Libro interactivo online</option><option>PDF + interactivo</option><option>Actividad o juego digital</option></select>
+<input id="pPortada" placeholder="URL de la portada"><label><input type="checkbox" id="pInteractivo" style="width:auto"> Versión interactiva</label><br>
+<label><input type="checkbox" id="pPublicado" style="width:auto"> Publicado</label><br><br>
+<button onclick="guardarProducto()">Guardar producto</button></section>
+<section><h2>Precios por moneda y país</h2><p>Tú pones los precios. Elige producto, moneda e importe.</p>
+<select id="prProducto"></select><input id="prMoneda" placeholder="Moneda (EUR, USD, MXN…)"><input id="prPais" placeholder="País (opcional)">
+<input id="prImporte" type="number" step="0.01" placeholder="Importe"><button onclick="guardarPrecio()">Guardar precio</button>
+<div id="listaPrecios"></div></section>
+<section><h2>Pedidos y accesos privados</h2>
+<select id="aProducto"></select><input id="aComprador" placeholder="Nombre o referencia de la compradora">
+<input id="aExpira" type="date"><button onclick="crearAcceso()">Crear acceso y generar enlace</button>
+<p id="enlace" class="aviso oculto"></p><div id="listaAccesos"></div></section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+let sb=null;
+const $=id=>document.getElementById(id);
+function guardarConfig(){localStorage.setItem('pm_url',$('sbUrl').value.trim());localStorage.setItem('pm_key',$('sbKey').value.trim());conectar();alert('Conexión guardada. Ahora inicia sesión.')}
+const URL_DEF='https://wvozrlohmjnrymuogzfp.supabase.co',KEY_DEF='sb_publishable_6Bilbb6ufwy0wQ00HMs09w_6dgMx2Hd';
+function conectar(){const u=localStorage.getItem('pm_url')||URL_DEF,k=localStorage.getItem('pm_key')||KEY_DEF;if(u&&k){sb=supabase.createClient(u,k);$('sbUrl').value=u;$('sbKey').value=k;}}
+async function entrar(){if(!sb)return alert('Primero guarda la conexión con Supabase.');
+ const {error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('pass').value});
+ if(error)return alert('No se pudo entrar: '+error.message);
+ $('estado').textContent='Sesión iniciada como '+$('email').value;$('panel').classList.remove('oculto');$('salirBtn').classList.remove('oculto');cargar();}
+async function salir(){await sb.auth.signOut();location.reload();}
+async function cargar(){
+ const {data:cats}=await sb.from('categorias').select('*').order('orden');
+ $('pCategoria').innerHTML=(cats||[]).map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('');
+ const {data:prods}=await sb.from('productos').select('*').order('codigo');
+ const opts=(prods||[]).map(p=>`<option value="${p.id}">${p.codigo} — ${p.nombre}</option>`).join('');
+ $('prProducto').innerHTML=opts;$('aProducto').innerHTML=opts;
+ $('listaProductos').innerHTML='<table><tr><th>Código</th><th>Nombre</th><th>Modalidad</th><th>Publicado</th></tr>'+(prods||[]).map(p=>`<tr><td>${p.codigo}</td><td>${p.nombre}</td><td>${p.modalidad||''}</td><td>${p.publicado?'Sí':'No'}</td></tr>`).join('')+'</table>';
+ const {data:precios}=await sb.from('precios').select('*,productos(nombre)');
+ $('listaPrecios').innerHTML='<table><tr><th>Producto</th><th>Moneda</th><th>País</th><th>Importe</th></tr>'+(precios||[]).map(p=>`<tr><td>${p.productos?.nombre||''}</td><td>${p.moneda}</td><td>${p.pais||''}</td><td>${p.importe}</td></tr>`).join('')+'</table>';
+ const {data:acc}=await sb.from('accesos').select('*,productos(nombre)').order('creado',{ascending:false});
+ $('listaAccesos').innerHTML='<table><tr><th>Producto</th><th>Compradora</th><th>Estado</th><th></th></tr>'+(acc||[]).map(a=>`<tr><td>${a.productos?.nombre||''}</td><td>${a.comprador||''}</td><td>${a.revocado?'Revocado':'Activo'}</td><td>${a.revocado?'':`<button class="sec" onclick="revocar('${a.id}')">Revocar</button>`}</td></tr>`).join('')+'</table>';
+}
+async function guardarProducto(){const {error}=await sb.from('productos').upsert({codigo:$('pCodigo').value.trim(),nombre:$('pNombre').value.trim(),descripcion:$('pDesc').value,categoria_id:$('pCategoria').value,edad:$('pEdad').value,paginas:$('pPaginas').value,modalidad:$('pModalidad').value,portada_url:$('pPortada').value,interactivo:$('pInteractivo').checked,publicado:$('pPublicado').checked},{onConflict:'codigo'});
+ if(error)return alert(error.message);alert('Producto guardado.');cargar();}
+async function guardarPrecio(){const {error}=await sb.from('precios').upsert({producto_id:$('prProducto').value,moneda:$('prMoneda').value.trim().toUpperCase(),pais:$('prPais').value,importe:parseFloat($('prImporte').value)},{onConflict:'producto_id,moneda'});
+ if(error)return alert(error.message);alert('Precio guardado.');cargar();}
+function token(){const a=new Uint8Array(24);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,'0')).join('');}
+async function crearAcceso(){const t=token();
+ const {data:ped,error:e1}=await sb.from('pedidos').insert({producto_id:$('aProducto').value,comprador:$('aComprador').value,estado:'entregado'}).select().single();
+ if(e1)return alert(e1.message);
+ const {error}=await sb.from('accesos').insert({producto_id:$('aProducto').value,pedido_id:ped.id,token:t,comprador:$('aComprador').value,expira:$('aExpira').value||null});
+ if(error)return alert(error.message);
+ const enlace=location.origin+'/libro.html?t='+t;
+ $('enlace').classList.remove('oculto');$('enlace').innerHTML='Enlace privado para enviar por WhatsApp:<br><b>'+enlace+'</b>';cargar();}
+async function revocar(id){const {error}=await sb.from('accesos').update({revocado:true}).eq('id',id);if(error)return alert(error.message);cargar();}
+conectar();
+</script></body></html>
