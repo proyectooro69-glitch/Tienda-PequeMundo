@@ -1,0 +1,68 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>PequeMundo — Tu libro</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>*{box-sizing:border-box}body{font-family:Nunito,sans-serif;background:#fffaf0;color:#3d348b;margin:0;padding:24px 16px;text-align:center}
+.tarjeta{background:#fff;border-radius:24px;padding:34px 26px;max-width:560px;margin:6vh auto;box-shadow:0 10px 30px rgba(61,52,139,.12)}
+h1{font-family:"Baloo 2";margin:0 0 6px;font-size:34px}h2{font-family:"Baloo 2";font-size:26px;margin:18px 0 8px}
+p{font-size:17px;line-height:1.5}.oculto{display:none}
+button,a.boton{display:inline-block;background:#ff7bac;color:#fff;border:0;padding:16px 30px;border-radius:999px;
+font-weight:800;font-size:18px;cursor:pointer;text-decoration:none;margin-top:14px}
+a.ayuda{display:inline-block;margin-top:20px;color:#1668a0;font-weight:800}
+.aviso{background:#fff3bf;border-radius:14px;padding:14px}</style></head><body>
+<div class="tarjeta">
+<h1>🌈 PequeMundo</h1>
+<p>Un mundo para aprender, imaginar y crear</p>
+<div id="cargando"><h2>Comprobando tu enlace…</h2><p>Un momento, por favor.</p></div>
+<div id="listo" class="oculto">
+<h2 id="nombreLibro"></h2>
+<p>Tu compra está lista. Pulsa el botón para descargar tu libro.</p>
+<a class="boton" id="descargar" href="#" rel="noopener">⬇️ Descargar mi libro</a>
+<p>Este enlace es personal: no lo compartas, porque puede revocarse.</p>
+</div>
+<div id="error" class="oculto">
+<h2>Este enlace no funciona</h2>
+<p class="aviso" id="mensajeError">Puede haber caducado o haber sido revocado.</p>
+<p>Escríbenos por WhatsApp y te ayudamos enseguida.</p>
+</div>
+<a class="ayuda" href="https://wa.me/5358875135?text=Hola%2C%20necesito%20ayuda%20con%20mi%20enlace%20de%20PequeMundo" target="_blank" rel="noopener">💬 Ayuda por WhatsApp</a>
+</div>
+<script>
+// ============================================================
+// Clari: estas 2 lineas se rellenan con los datos publicos de tu
+// proyecto Supabase (Settings > API): Project URL y clave anon.
+// La clave anon es publica y segura: sin un enlace privado valido
+// nadie puede descargar ningun libro.
+// ============================================================
+const SB_URL = "https://wvozrlohmjnrymuogzfp.supabase.co";
+const SB_ANON = "sb_publishable_6Bilbb6ufwy0wQ00HMs09w_6dgMx2Hd";
+
+const $ = id => document.getElementById(id);
+function fallar(mensaje) {
+  $("cargando").classList.add("oculto");
+  $("mensajeError").textContent = mensaje;
+  $("error").classList.remove("oculto");
+}
+async function iniciar() {
+  const token = new URLSearchParams(location.search).get("t") || "";
+  if (!token) return fallar("Falta tu enlace privado. Abre el enlace completo que te enviamos.");
+  if (SB_URL.startsWith("PEGA_AQUI")) return fallar("La tienda aun esta terminando de conectarse. Escríbenos por WhatsApp.");
+  try {
+    const r = await fetch(SB_URL + "/functions/v1/descargar-libro", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "apikey": SB_ANON, "Authorization": "Bearer " + SB_ANON },
+      body: JSON.stringify({ token })
+    });
+    const datos = await r.json().catch(() => ({}));
+    if (!r.ok || !datos.url) return fallar(datos.error || "Este enlace no es valido o caduco.");
+    $("nombreLibro").textContent = datos.nombre || "Tu libro";
+    $("descargar").href = datos.url;
+    $("cargando").classList.add("oculto");
+    $("listo").classList.remove("oculto");
+  } catch (e) {
+    fallar("No hubo conexion. Revisa tu internet y vuelve a abrir tu enlace.");
+  }
+}
+iniciar();
+</script></body></html>
